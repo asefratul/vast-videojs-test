@@ -17,6 +17,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <meta name="01505f0189dd64b3aeda8264b87a991f0766e876" content="01505f0189dd64b3aeda8264b87a991f0766e876" />
         <script
           async
           src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"
