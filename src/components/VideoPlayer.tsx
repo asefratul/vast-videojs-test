@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import videojs from "video.js";
-import type { VideoJsPlayer } from "video.js";
 import "videojs-contrib-ads";
 import "videojs-ima";
 
@@ -23,7 +22,7 @@ export function VideoPlayer({
   options = {},
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLDivElement>(null);
-  const playerRef = useRef<VideoJsPlayer | null>(null);
+  const playerRef = useRef<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [adPlaying, setAdPlaying] = useState<boolean>(false);
 
@@ -35,7 +34,7 @@ export function VideoPlayer({
       videoRef.current.appendChild(videoElement);
 
       // Initialize player WITHOUT sources first
-      const player = (playerRef.current = videojs(videoElement, {
+      const player: any = (playerRef.current = videojs(videoElement, {
         controls: options.controls ?? true,
         autoplay: options.autoplay ?? false,
         fluid: options.fluid ?? true,
@@ -59,50 +58,50 @@ export function VideoPlayer({
           });
 
           // Add event listeners for ads
-          player.on("ads-request" as any, () => {
+          player.on("ads-request", () => {
             console.log("Ad request started");
           });
 
-          player.on("ads-load" as any, () => {
+          player.on("ads-load", () => {
             console.log("Ads loaded successfully");
           });
 
-          player.on("ads-ad-started" as any, () => {
+          player.on("ads-ad-started", () => {
             console.log("Ad playback started");
             setAdPlaying(true);
             setError(null);
           });
 
-          player.on("ads-ad-ended" as any, () => {
+          player.on("ads-ad-ended", () => {
             console.log("Ad playback ended");
             setAdPlaying(false);
           });
 
-          player.on("ads-manager" as any, () => {
+          player.on("ads-manager", () => {
             console.log("Ads manager loaded");
           });
 
-          player.on("ads-pod-started" as any, () => {
+          player.on("ads-pod-started", () => {
             console.log("Ad pod started");
           });
 
-          player.on("ads-pod-ended" as any, () => {
+          player.on("ads-pod-ended", () => {
             console.log("Ad pod ended");
           });
 
-          player.on("adserror" as any, (event: any) => {
+          player.on("adserror", (event: any) => {
             console.error("Ad error event:", event);
-            
+
             // Extract error details from IMA SDK
             let errorMessage = "Unknown ad error";
-            
+
             if (event?.data) {
               const adError = event.data.AdError || event.data;
               console.error("Ad error data:", adError);
-              
-              if (typeof adError?.getMessage === 'function') {
+
+              if (typeof adError?.getMessage === "function") {
                 errorMessage = adError.getMessage();
-              } else if (typeof adError?.getErrorCode === 'function') {
+              } else if (typeof adError?.getErrorCode === "function") {
                 errorMessage = `Ad Error Code: ${adError.getErrorCode()}`;
               } else if (adError?.message) {
                 errorMessage = adError.message;
@@ -112,20 +111,24 @@ export function VideoPlayer({
                 errorMessage = JSON.stringify(adError);
               }
             }
-            
+
             console.error("Parsed ad error:", errorMessage);
             setError(`Ad error: ${errorMessage}`);
             setAdPlaying(false);
           });
 
-          player.on("adtimeout" as any, () => {
+          player.on("adtimeout", () => {
             console.error("Ad timeout");
             setError("Ad request timed out");
             setAdPlaying(false);
           });
         } catch (err) {
           console.error("Error initializing IMA:", err);
-          setError(`Failed to initialize ads: ${err instanceof Error ? err.message : "Unknown error"}`);
+          setError(
+            `Failed to initialize ads: ${
+              err instanceof Error ? err.message : "Unknown error"
+            }`
+          );
         }
       }
 
