@@ -5,6 +5,28 @@ import videojs from "video.js";
 import "videojs-contrib-ads";
 import "videojs-ima";
 
+const MIME_TYPES_BY_EXTENSION: Record<string, string> = {
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  webm: "video/webm",
+  ogv: "video/ogg",
+  m3u8: "application/x-mpegURL",
+  mpd: "application/dash+xml",
+};
+
+function guessMimeType(url: string): string {
+  const cleanUrl = url.split(/[?#]/)[0];
+  const extension = cleanUrl.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_TYPES_BY_EXTENSION[extension] ?? "video/mp4";
+}
+
+const MEDIA_ERROR_MESSAGES: Record<number, string> = {
+  1: "Playback was aborted.",
+  2: "A network error caused the video download to fail.",
+  3: "The video could not be decoded (corrupt or unsupported encoding).",
+  4: "The video source is not supported. Check the URL is reachable, publicly accessible, and points directly to a playable video file (not an error page or redirect).",
+};
+
 export interface VideoPlayerProps {
   videoUrl: string;
   vastTagUrl?: string;
@@ -41,6 +63,22 @@ export function VideoPlayer({
         responsive: options.responsive ?? true,
         preload: "auto",
       }));
+
+      // Surface core playback errors (bad/unreachable src, unsupported
+      // format, decode failures) in the UI instead of leaving them as an
+      // unhandled console error with no user-facing feedback.
+      player.on("error", () => {
+        const mediaError = player.error();
+        const code = mediaError?.code;
+        const message =
+          (code && MEDIA_ERROR_MESSAGES[code]) ||
+          mediaError?.message ||
+          "The video failed to load for an unknown reason.";
+
+        console.error("Video.js player error:", mediaError);
+        setError(`Video error (code ${code ?? "?"}): ${message}`);
+        setAdPlaying(false);
+      });
 
       // Initialize IMA plugin IMMEDIATELY if VAST tag URL is provided
       // This must happen before setting the source
@@ -135,7 +173,7 @@ export function VideoPlayer({
       // NOW set the source after IMA is initialized
       player.src({
         src: videoUrl,
-        type: "video/mp4",
+        type: guessMimeType(videoUrl),
       });
     }
   }, [videoUrl, vastTagUrl, options]);

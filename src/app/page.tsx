@@ -3,9 +3,19 @@
 import { useState } from "react";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import Link from "next/link";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
+// Google's legacy gtv-videos-bucket demo bucket now returns 403 for all
+// objects (public read access was revoked), so a dedicated test-video host
+// is used instead.
 const DEFAULT_VIDEO_URL =
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4";
 
 const SAMPLE_VAST_TAGS = [
   {
@@ -20,20 +30,34 @@ const SAMPLE_VAST_TAGS = [
     name: "Single Redirect Linear",
     url: "https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/external/single_ad_samples&sz=640x480&cust_params=sample_ct%3Dredirectlinear&ciu_szs=300x250%2C728x90&gdfp_req=1&output=vast&unviewed_position_start=1&env=vp&impl=s&correlator=",
   },
-];
+] as const;
+
+const NO_AD_OPTION_VALUE = "none";
 
 export default function Home() {
-  const [vastTagUrl, setVastTagUrl] = useState<string>("");
+  // Index into SAMPLE_VAST_TAGS as a string, or NO_AD_OPTION_VALUE. Kept
+  // separate from the resolved URL so the raw tag link is never rendered
+  // into the DOM as visible/selectable text.
+  const [selectedSampleIndex, setSelectedSampleIndex] =
+    useState<string>(NO_AD_OPTION_VALUE);
+  const [showCustomVastInput, setShowCustomVastInput] =
+    useState<boolean>(false);
+  const [customVastTagUrl, setCustomVastTagUrl] = useState<string>("");
   const [videoUrl, setVideoUrl] = useState<string>(DEFAULT_VIDEO_URL);
   const [playerKey, setPlayerKey] = useState<number>(0);
+
+  const vastTagUrl =
+    selectedSampleIndex === NO_AD_OPTION_VALUE
+      ? customVastTagUrl
+      : SAMPLE_VAST_TAGS[Number(selectedSampleIndex)]?.url;
 
   const handleLoadVideo = (): void => {
     // Force remount of player component by changing key
     setPlayerKey((prev) => prev + 1);
   };
 
-  const handleSelectSample = (url: string): void => {
-    setVastTagUrl(url);
+  const handleSampleChange = (value: string): void => {
+    setSelectedSampleIndex(value);
   };
 
   return (
@@ -76,36 +100,56 @@ export default function Home() {
 
             <div>
               <label
-                htmlFor="vastTagUrl"
+                htmlFor="sampleVastTag"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                VAST Tag URL
+                Ad (VAST Tag)
               </label>
-              <input
-                id="vastTagUrl"
-                type="text"
-                value={vastTagUrl}
-                onChange={(e) => setVastTagUrl(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Enter VAST tag URL (optional)"
-              />
+              <Select
+                value={selectedSampleIndex}
+                onValueChange={handleSampleChange}
+                disabled={showCustomVastInput}
+              >
+                <SelectTrigger id="sampleVastTag">
+                  <SelectValue placeholder="No ad (play video only)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_AD_OPTION_VALUE}>
+                    No ad (play video only)
+                  </SelectItem>
+                  {SAMPLE_VAST_TAGS.map((tag, index) => (
+                    <SelectItem key={index} value={String(index)}>
+                      {tag.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-2">
-                Sample VAST Tags:
-              </p>
-              <div className="space-y-2">
-                {SAMPLE_VAST_TAGS.map((tag, index) => (
-                  <button
-                    key={index}
-                    onClick={() => handleSelectSample(tag.url)}
-                    className="block w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 border border-gray-300 rounded-md transition-colors"
-                  >
-                    {tag.name}
-                  </button>
-                ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCustomVastInput((prev) => !prev);
+                  setCustomVastTagUrl("");
+                  setSelectedSampleIndex(NO_AD_OPTION_VALUE);
+                }}
+                className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+              >
+                {showCustomVastInput
+                  ? "Use a sample tag instead"
+                  : "Use a custom VAST tag URL instead"}
+              </button>
+              {showCustomVastInput && (
+                <input
+                  id="customVastTagUrl"
+                  type="text"
+                  value={customVastTagUrl}
+                  onChange={(e) => setCustomVastTagUrl(e.target.value)}
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Enter a custom VAST tag URL"
+                />
+              )}
             </div>
 
             <button
